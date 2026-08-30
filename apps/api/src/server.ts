@@ -1,7 +1,13 @@
 import app from "./app.js";
+import { env } from "./config/env.js";
+import { connectDB } from "./config/database.js";
 
-const PORT = process.env.PORT || 5000;
+async function startServer() {
+  await connectDB();
 
-app.listen(PORT, () => {
-  console.log(`🚀 Server running on http://localhost:${PORT}`);
-});
+  app.listen(env.PORT, () => {
+    console.log(`🚀 API running on http://localhost:${env.PORT}`);
+  });
+}
+
+startServer();
