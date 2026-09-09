@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import UserModel from "./user.model.js";
 import Post from "../post/post.model.js";
-
+import  User  from "./user.model.js";
 
 // GET CURRENT LOGGED-IN USER
 export async function getMe(req: Request, res: Response) {
@@ -152,3 +152,102 @@ export async function updateProfile(req: Request, res: Response) {
     });
   }
 }
+
+//gettop artist
+export const getTopArtists = async (req: any, res: any) => {
+  try {
+    const topArtists = await Post.aggregate([
+      {
+        $group: {
+          _id: "$author",
+          totalLikes: {
+            $sum: "$likes",
+          },
+        },
+      },
+
+      {
+        $sort: {
+          totalLikes: -1,
+        },
+      },
+
+      {
+        $limit: 8,
+      },
+
+      {
+        $lookup: {
+          from: "users",
+          localField: "_id",
+          foreignField: "_id",
+          as: "artist",
+        },
+      },
+
+      {
+        $unwind: "$artist",
+      },
+
+      {
+        $project: {
+          _id: 0,
+          userId: "$artist._id",
+          name: "$artist.name",
+          username: "$artist.username",
+          totalLikes: 1,
+        },
+      },
+    ]);
+
+    res.status(200).json({
+      success: true,
+      artists: topArtists,
+    });
+  } catch (error) {
+    console.error("Error fetching top artists:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch top artists",
+    });
+  }
+};
+//search users
+
+export const searchUsers = async (req: any, res: any) => {
+  try {
+    const q = String(req.query.q || "").trim();
+
+    // Empty search → no suggestions
+    if (!q) {
+      return res.status(200).json({
+        success: true,
+        users: [],
+      });
+    }
+
+    const users = await User.find({
+      username: {
+        $regex: q,
+        $options: "i",
+      },
+    })
+      .select("_id username avatar")
+      .sort({ username: 1 })
+      .limit(8)
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      users,
+    });
+  } catch (error) {
+    console.error("Search users error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to search users",
+    });
+  }
+};

@@ -16,10 +16,10 @@ type MoodTheme = {
 
 const moodThemes: Record<string, MoodTheme> = {
   ishq: {
-    card: "#D9A7A0",
+    card: "#B4506F",
     text: "#542F32",
-    author: "#63393B",
-    muted: "#805457",
+    author:"#ffffff",
+    muted: "#542F32",
     border: "#9B6868",
     iconBg: "#E8C5C1",
   },
@@ -71,10 +71,10 @@ const moodThemes: Record<string, MoodTheme> = {
 };
 
 const defaultTheme: MoodTheme = {
-  card: "#C8A26E",
+  card: "#6E5D52",
   text: "#4B3628",
-  author: "#5A4030",
-  muted: "#987965",
+  author:"#ffffff",
+  muted: "#FAF9F6",
   border: "#8B674F",
   iconBg: "#EADBC5",
 };
@@ -108,20 +108,20 @@ export default function ShayariCard({
         hover:-translate-y-1
         hover:shadow-[0_8px_25px_rgba(91,61,43,0.12)]
         
-        even:hover:translate-y-6
+        even:hover:translate-y-3
       "
     >
       {/* Shayari Content */}
       <div
         className="
           flex
-          min-h-[280px]
+          min-h-[340px]
           items-center
            bg-white
           justify-center
           px-6
           py-10
-          sm:min-h-[310px]
+          sm:min-h-[340px]
           sm:px-7
         "
       >

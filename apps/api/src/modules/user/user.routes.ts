@@ -4,6 +4,8 @@ import {
   getUserProfile,
   getUserPosts,
   updateProfile,
+  getTopArtists,
+  searchUsers
 } from "./user.controller.js";
 import {authMiddleware} from "../../middlewares/authMiddleware.js";
 
@@ -21,4 +23,7 @@ router.get("/:username", getUserProfile);
 // Public user's posts
 router.get("/:username/posts", getUserPosts);
 
+router.get("/top-artists", getTopArtists);
+
+router.get("/search", searchUsers);
 export default router;

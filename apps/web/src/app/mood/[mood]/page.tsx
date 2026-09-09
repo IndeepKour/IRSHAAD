@@ -1,5 +1,7 @@
-import ShayariCard from "@/components/ShayariCard";
+import MoodFeed from "@/components/MoodFeed";
 import FallingLeaves from "@/components/FallingLeaves";
+import Sidebar from "@/components/Sidebar";
+
 const posts = [
   {
     id: 1,
@@ -100,6 +102,9 @@ type MoodPageProps = {
   params: Promise<{
     mood: string;
   }>;
+  searchParams: Promise<{
+    refresh?: string;
+  }>;
 };
 
 const moodBackgrounds: Record<string, string> = {
@@ -111,102 +116,69 @@ const moodBackgrounds: Record<string, string> = {
   yaadein: "#E8DCCB",
 };
 
-export default async function MoodPage({ params }: MoodPageProps) {
+export default async function MoodPage({
+  params,
+  searchParams,
+}: MoodPageProps) {
   const { mood } = await params;
+  const { refresh } = await searchParams;
 
   const currentMood = mood.toLowerCase();
 
-  const backgroundColor =
-    moodBackgrounds[currentMood] ?? "#EFE8DC";
+  // HOME is treated as a special case
+  const isHome = currentMood === "home";
 
-  // 5 columns
-  const column1 = posts.filter((_, index) => index % 5 === 0);
-  const column2 = posts.filter((_, index) => index % 5 === 1);
-  const column3 = posts.filter((_, index) => index % 5 === 2);
-  const column4 = posts.filter((_, index) => index % 5 === 3);
-  const column5 = posts.filter((_, index) => index % 5 === 4);
+  // Background
+  const backgroundColor = isHome
+    ? "#4b3b32"
+    : moodBackgrounds[currentMood] ?? "#EFE8DC";
 
-  const columns = [
-    column1,
-    column2,
-    column3,
-    column4,
-    column5,
-  ];
+  // Text color
+  const textColor = isHome
+    ? "#5A4030"
+    : "#4b3628";
 
   return (
-    <main
-      className="
-        min-h-screen
-        px-4
-        pb-24
-        pt-8
-        text-[#4b3628]
-        transition-colors
-        duration-500
-        md:px-8
-      "
-      style={{
-        backgroundColor,
-      }}
-    >
-          <FallingLeaves />
-      {/* Desktop - 5 staggered columns */}
-      <section
-        className="
-          mx-auto
-          hidden
-          max-w-7xl
-          grid-cols-5
-          gap-4
-          xl:grid
-        "
-      >
-        {columns.map((column, columnIndex) => (
-          <div
-            key={columnIndex}
-            className={
-              columnIndex === 1 || columnIndex === 3
-                ? "translate-y-[20%]"
-                : ""
-            }
-          >
-            {column.map((post) => (
-              <ShayariCard
-                key={post.id}
-                content={post.content}
-                author={post.author}
-                type={post.type}
-                mood={mood}
-              />
-            ))}
-          </div>
-        ))}
-      </section>
+    <div className="min-h-screen bg-[#f5efe7]">
 
-      {/* Mobile / Tablet */}
-      <section
+      {/* LEFT SIDEBAR */}
+      <Sidebar />
+    
+
+      {/* MAIN CONTENT */}
+      <main
         className="
-          mx-auto
-          grid
-          max-w-7xl
-          grid-cols-1
-          gap-4
-          sm:grid-cols-2
-          lg:grid-cols-3
-          xl:hidden
+          relative
+          min-h-screen
+          ml-[80px]
+          px-4
+          pb-24
+          pt-8
+          transition-colors
+          duration-500
+          md:px-8
         "
+        style={{
+          backgroundColor,
+          color: textColor,
+        }}
       >
-        {posts.map((post) => (
-          <ShayariCard
-            key={post.id}
-            content={post.content}
-            author={post.author}
-            type={post.type}
-            mood={mood}
+        
+
+        {/* Feed */}
+        <div className="relative z-10">
+
+            {/* Fixed falling leaves background */}
+        <FallingLeaves />
+        
+          <MoodFeed
+            key={isHome ? refresh : mood}
+            mood={isHome ? "home" : mood}
+            initialPosts={posts}
           />
-        ))}
-      </section>
-    </main>
+        </div>
+
+      </main>
+    </div>
   );
 }
