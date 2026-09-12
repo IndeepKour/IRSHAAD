@@ -1,17 +1,25 @@
 import { Request, Response } from "express";
 import Post from "./post.model.js";
 import UserModel from "../user/user.model.js";
+
 export async function createPost(req: Request, res: Response) {
   try {
-    const { title, content, mood } = req.body;
+    const {
+      title,
+      content,
+      mood,
+      type,
+      design,
+    } = req.body;
 
-     
-const postMood = mood || "other";
+    const postMood = mood || "other";
 
     const post = await Post.create({
       title,
       content,
-      mood :postMood,
+      mood: postMood,
+      type,
+      design,
       author: req.userId,
     });
 
@@ -21,6 +29,8 @@ const postMood = mood || "other";
       data: post,
     });
   } catch (error) {
+    console.error("Create Post Error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Something went wrong",
@@ -48,6 +58,7 @@ export async function getAllPosts(req: Request, res: Response) {
     });
   }
 }
+
 export async function getPostById(req: Request, res: Response) {
   try {
     const { id } = req.params;
@@ -79,7 +90,14 @@ export async function getPostById(req: Request, res: Response) {
 export async function updatePost(req: Request, res: Response) {
   try {
     const { id } = req.params;
-    const { title, content, mood } = req.body;
+
+    const {
+      title,
+      content,
+      mood,
+      type,
+      design,
+    } = req.body;
 
     const post = await Post.findById(id);
 
@@ -102,6 +120,8 @@ export async function updatePost(req: Request, res: Response) {
     if (title !== undefined) post.title = title;
     if (content !== undefined) post.content = content;
     if (mood !== undefined) post.mood = mood;
+    if (type !== undefined) post.type = type;
+    if (design !== undefined) post.design = design;
 
     await post.save();
 
@@ -119,6 +139,7 @@ export async function updatePost(req: Request, res: Response) {
     });
   }
 }
+
 export async function deletePost(req: Request, res: Response) {
   try {
     const { id } = req.params;
@@ -146,6 +167,8 @@ export async function deletePost(req: Request, res: Response) {
       message: "Post deleted successfully",
     });
   } catch (error) {
+    console.error("Delete Post Error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Something went wrong",

@@ -149,7 +149,7 @@ export default function SearchPage() {
     };
 
     return (
-        <main className="min-h-screen bg-[#f3eee7] text-[#292521]">
+        <main className="min-h-screen text-[#292521]">
             {/* SIDEBAR */}
             <Sidebar />
 

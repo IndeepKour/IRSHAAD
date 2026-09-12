@@ -130,8 +130,8 @@ export default async function MoodPage({
 
   // Background
   const backgroundColor = isHome
-    ? "#4b3b32"
-    : moodBackgrounds[currentMood] ?? "#EFE8DC";
+    ? "ffffff"
+    : moodBackgrounds[currentMood] ?? "#ffffff";
 
   // Text color
   const textColor = isHome
@@ -139,7 +139,7 @@ export default async function MoodPage({
     : "#4b3628";
 
   return (
-    <div className="min-h-screen bg-[#f5efe7]">
+    <div className="min-h-screen ">
 
       {/* LEFT SIDEBAR */}
       <Sidebar />
