@@ -22,6 +22,6 @@ jobs:
           key: ${{ secrets.SSH_KEY }}
           port: 22
           script: |
-            cd /home/ubuntu
+            cd /home/ubuntu/IRSHAAD
             git pull origin main
             docker compose up -d --build
