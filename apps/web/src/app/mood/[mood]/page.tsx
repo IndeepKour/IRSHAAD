@@ -1,102 +1,10 @@
 import MoodFeed from "@/components/MoodFeed";
 import FallingLeaves from "@/components/FallingLeaves";
 import Sidebar from "@/components/Sidebar";
+import { API_BASE_URL, type Paginated, type PostData } from "@/lib/api";
+import { apiMoodFor } from "@/lib/moods";
 
-const posts = [
-  {
-    id: 1,
-    content: `कुछ लोग हमारी ज़िंदगी में
-इतने ख़ास होते हैं,
-कि उनके बिना
-सब कुछ होते हुए भी
-कुछ अधूरा लगता है।`,
-    author: "Irshaad",
-    type: "shayari" as const,
-  },
-  {
-    id: 2,
-    content: `Sometimes the heart needs
-more time to accept
-what the mind
-already knows.`,
-    author: "Words Unspoken",
-    type: "quote" as const,
-  },
-  {
-    id: 3,
-    content: `हमने चुप रहना सीख लिया,
-क्योंकि हर दर्द को
-लफ़्ज़ों में बयां करना
-ज़रूरी नहीं होता।`,
-    author: "Aarav",
-    type: "shayari" as const,
-  },
-  {
-    id: 4,
-    content: `And one day,
-you will understand
-why everything
-had to fall apart.`,
-    author: "Unknown",
-    type: "quote" as const,
-  },
-  {
-    id: 5,
-    content: `रातें आज भी गुजर जाती हैं,
-बस फर्क इतना है,
-पहले बातें करते थे,
-अब यादें करते हैं।`,
-    author: "Musafir",
-    type: "shayari" as const,
-  },
-  {
-    id: 6,
-    content: `Maybe healing isn't
-about forgetting.
-
-Maybe it's about remembering
-without breaking.`,
-    author: "Silent Soul",
-    type: "quote" as const,
-  },
-  {
-    id: 7,
-    content: `तुम्हें खोने का डर
-आज भी है,
-बस अब तुम्हें पाने की
-ज़िद नहीं रही।`,
-    author: "Irshaad",
-    type: "shayari" as const,
-  },
-  {
-    id: 8,
-    content: `तुम्हें खोने का डर
-आज भी है,
-बस अब तुम्हें पाने की
-ज़िद नहीं रही।`,
-    author: "Irshaad",
-    type: "shayari" as const,
-  },
-  {
-    id: 9,
-    content: `तुम्हें खोने का डर
-आज भी है,
-बस अब तुम्हें पाने की
-ज़िद नहीं रही।`,
-    author: "Irshaad",
-    type: "shayari" as const,
-  },
-  {
-    id: 10,
-    content: `Some endings
-don't need closure.
-
-They just need
-acceptance.`,
-    author: "Unknown",
-    type: "quote" as const,
-  },
-];
+const PAGE_SIZE = 20;
 
 type MoodPageProps = {
   params: Promise<{
@@ -114,7 +22,34 @@ const moodBackgrounds: Record<string, string> = {
   khamoshi: "#DDD9E2",
   umeed: "#F1E2C5",
   yaadein: "#E8DCCB",
+  khushi: "#F3E3B8",
+  dosti: "#E6D8C3",
 };
+
+async function fetchFirstPage(apiMood: string): Promise<PostData[]> {
+  const query = new URLSearchParams({
+    page: "1",
+    limit: String(PAGE_SIZE),
+  });
+
+  if (apiMood) {
+    query.set("mood", apiMood);
+  }
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/posts?${query.toString()}`, {
+      cache: "no-store",
+    });
+
+    if (!res.ok) return [];
+
+    const data = (await res.json()) as Paginated<PostData>;
+
+    return data.data ?? [];
+  } catch {
+    return [];
+  }
+}
 
 export default async function MoodPage({
   params,
@@ -128,22 +63,21 @@ export default async function MoodPage({
   // HOME is treated as a special case
   const isHome = currentMood === "home";
 
+  // Map the poetic URL slug to an API mood ("", means no filter → all posts)
+  const apiMood = isHome ? "" : apiMoodFor(currentMood);
+
+  const initialPosts = await fetchFirstPage(apiMood);
+
   // Background
   const backgroundColor = isHome
-    ? "ffffff"
+    ? "#ffffff"
     : moodBackgrounds[currentMood] ?? "#ffffff";
 
-  // Text color
-  const textColor = isHome
-    ? "#5A4030"
-    : "#4b3628";
-
   return (
-    <div className="min-h-screen ">
+    <div className="min-h-screen">
 
       {/* LEFT SIDEBAR */}
       <Sidebar />
-    
 
       {/* MAIN CONTENT */}
       <main
@@ -160,21 +94,21 @@ export default async function MoodPage({
         "
         style={{
           backgroundColor,
-          color: textColor,
+          color: "#4b3628",
         }}
       >
-        
 
         {/* Feed */}
         <div className="relative z-10">
 
-            {/* Fixed falling leaves background */}
-        <FallingLeaves />
-        
+          {/* Fixed falling leaves background */}
+          <FallingLeaves />
+
           <MoodFeed
             key={isHome ? refresh : mood}
             mood={isHome ? "home" : mood}
-            initialPosts={posts}
+            apiMood={apiMood}
+            initialPosts={initialPosts}
           />
         </div>
 

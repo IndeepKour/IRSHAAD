@@ -89,6 +89,19 @@ const designSchema = new Schema(
       default: "center",
     },
 
+    // Vertical placement of the words inside the card
+    verticalAlign: {
+      type: String,
+      enum: ["top", "center", "bottom"],
+      default: "center",
+    },
+
+    // Optional CSS filter applied to the page (e.g. sepia, contrast)
+    filter: {
+      type: String,
+      default: "none",
+    },
+
     // Effects
     effects: {
       overlay: {
@@ -120,6 +133,26 @@ const designSchema = new Schema(
     stickers: {
       type: [stickerSchema],
       default: [],
+    },
+  },
+  { _id: false }
+);
+
+/**
+ * A single card in a multi-page post. A post can hold up to three of these;
+ * the feed shows the first one and the reader swipes through the rest.
+ */
+const pageSchema = new Schema(
+  {
+    content: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    design: {
+      type: designSchema,
+      default: () => ({}),
     },
   },
   { _id: false }
@@ -175,6 +208,13 @@ const postSchema = new Schema(
     commentsCount: {
       type: Number,
       default: 0,
+    },
+
+    // Optional multi-page cards (max 3). When empty, `content`/`design`
+    // are used as a single-page post.
+    pages: {
+      type: [pageSchema],
+      default: [],
     },
 
     // Complete visual design created by the user

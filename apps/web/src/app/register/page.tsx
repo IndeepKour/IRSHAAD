@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { apiFetch, type PublicUser } from "@/lib/api";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -32,23 +33,13 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      const response = await fetch(
-        "http://localhost:5000/api/v1/auth/signup",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(form),
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        setError(data.message || "Something went wrong");
-        return;
-      }
+      const data = await apiFetch<{
+        token: string;
+        user: PublicUser;
+      }>("/auth/signup", {
+        method: "POST",
+        body: JSON.stringify(form),
+      });
 
       localStorage.setItem("token", data.token);
       localStorage.setItem("user", JSON.stringify(data.user));
@@ -56,7 +47,11 @@ export default function RegisterPage() {
       router.push("/profile");
     } catch (error) {
       console.error(error);
-      setError("Unable to connect to IRSHAAD server");
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to connect to IRSHAAD server"
+      );
     } finally {
       setLoading(false);
     }
@@ -186,7 +181,7 @@ export default function RegisterPage() {
 
               <p className="mt-6 text-sm leading-6 text-[#81776f]">
                 A little space for all the words you
-                haven't said yet.
+                haven&apos;t said yet.
               </p>
 
             </div>
@@ -196,7 +191,7 @@ export default function RegisterPage() {
 
             <p className="mb-10 text-sm leading-6 text-[#81736a] lg:hidden">
               A little space for all the words you
-              haven't said yet.
+              haven&apos;t said yet.
             </p>
 
 

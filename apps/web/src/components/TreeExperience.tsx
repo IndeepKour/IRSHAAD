@@ -817,11 +817,11 @@ export default function TreeExperience() {
   }, [gusting, transitioning]);
 
   return (
-    <div className="min-h-screen w-full bg-[#EFE8DC] text-[#4A382A] font-serif select-none flex items-center justify-center px-10 py-5 sm:px-16 sm:py-6 md:px-24 md:py-8 lg:px-32 lg:py-10">
+    <div className="min-h-screen w-full bg-white text-[#4A382A] font-serif select-none flex items-center justify-center px-10 py-5 sm:px-16 sm:py-6 md:px-24 md:py-8 lg:px-32 lg:py-10">
 
       {/* BLACK FRAMED EXPERIENCE */}
       <div
-        className="relative w-full h-[calc(100vh-40px)] sm:h-[calc(100vh-48px)] md:h-[calc(100vh-64px)] lg:h-[calc(100vh-80px)] bg-[#FAF5EC] border-[7px] border-black rounded-[26px] shadow-[0_0_45px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden cursor-pointer"
+        className="relative w-full h-[calc(100vh-40px)] sm:h-[calc(100vh-48px)] md:h-[calc(100vh-64px)] lg:h-[calc(100vh-80px)] bg-white border-[7px] border-black rounded-[26px] shadow-[0_0_45px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden cursor-pointer"
         onClick={handleTriggerWind}
       >
 
@@ -898,7 +898,7 @@ export default function TreeExperience() {
                         tracking-wider
                         transition-all
                         duration-300
-                        bg-[#FAF5EC]/90
+                        bg-white/90
                         hover:bg-[#EAE0D1]
                         text-[#322318]
                         border

@@ -1,14 +1,13 @@
 import { Request, Response } from "express";
-import UserModel from "./user.model.js";
+import User from "./user.model.js";
 import Post from "../post/post.model.js";
-import  User  from "./user.model.js";
+import { withLikedByMe } from "../post/post.controller.js";
+import { escapeRegex } from "../../utils/escapeRegex.js";
 
 // GET CURRENT LOGGED-IN USER
 export async function getMe(req: Request, res: Response) {
   try {
-    const user = await UserModel.findById(req.userId).select(
-      "-password"
-    );
+    const user = await User.findById(req.userId).select("-password");
 
     if (!user) {
       return res.status(404).json({
@@ -31,12 +30,12 @@ export async function getMe(req: Request, res: Response) {
   }
 }
 
-
 // GET PUBLIC USER PROFILE
 export async function getUserProfile(req: Request, res: Response) {
   try {
-   const username = req.params.username as string;
-    const user = await UserModel.findOne({
+    const username = req.params.username as string;
+
+    const user = await User.findOne({
       username: username.toLowerCase(),
     }).select("-password -email");
 
@@ -61,12 +60,12 @@ export async function getUserProfile(req: Request, res: Response) {
   }
 }
 
-
 // GET USER'S POSTS
 export async function getUserPosts(req: Request, res: Response) {
   try {
     const username = req.params.username as string;
-    const user = await UserModel.findOne({
+
+    const user = await User.findOne({
       username: username.toLowerCase(),
     }).select("_id");
 
@@ -83,10 +82,12 @@ export async function getUserPosts(req: Request, res: Response) {
       .populate("author", "name username avatar")
       .sort({ createdAt: -1 });
 
+    const data = await withLikedByMe(posts, req.userId);
+
     return res.status(200).json({
       success: true,
-      count: posts.length,
-      data: posts,
+      count: data.length,
+      data,
     });
   } catch (error) {
     console.error("Get User Posts Error:", error);
@@ -98,13 +99,12 @@ export async function getUserPosts(req: Request, res: Response) {
   }
 }
 
-
 // UPDATE CURRENT USER PROFILE
 export async function updateProfile(req: Request, res: Response) {
   try {
     const { name, bio, avatar, moodPreference } = req.body;
 
-    const user = await UserModel.findById(req.userId);
+    const user = await User.findById(req.userId);
 
     if (!user) {
       return res.status(404).json({
@@ -153,8 +153,8 @@ export async function updateProfile(req: Request, res: Response) {
   }
 }
 
-//gettop artist
-export const getTopArtists = async (req: any, res: any) => {
+// GET TOP ARTISTS (by total likes)
+export async function getTopArtists(req: Request, res: Response) {
   try {
     const topArtists = await Post.aggregate([
       {
@@ -195,27 +195,28 @@ export const getTopArtists = async (req: any, res: any) => {
           userId: "$artist._id",
           name: "$artist.name",
           username: "$artist.username",
+          avatar: "$artist.avatar",
           totalLikes: 1,
         },
       },
     ]);
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       artists: topArtists,
     });
   } catch (error) {
     console.error("Error fetching top artists:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Failed to fetch top artists",
     });
   }
-};
-//search users
+}
 
-export const searchUsers = async (req: any, res: any) => {
+// SEARCH USERS
+export async function searchUsers(req: Request, res: Response) {
   try {
     const q = String(req.query.q || "").trim();
 
@@ -227,9 +228,11 @@ export const searchUsers = async (req: any, res: any) => {
       });
     }
 
+    const safeQuery = escapeRegex(q);
+
     const users = await User.find({
       username: {
-        $regex: q,
+        $regex: safeQuery,
         $options: "i",
       },
     })
@@ -250,4 +253,4 @@ export const searchUsers = async (req: any, res: any) => {
       message: "Failed to search users",
     });
   }
-};
+}

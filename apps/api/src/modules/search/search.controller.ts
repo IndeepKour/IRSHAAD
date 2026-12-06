@@ -1,12 +1,24 @@
 import { Request, Response } from "express";
 import Post from "../post/post.model.js";
 import UserModel from "../user/user.model.js";
+import { escapeRegex } from "../../utils/escapeRegex.js";
+
+const VALID_MOODS = [
+  "sad",
+  "happy",
+  "love",
+  "lonely",
+  "motivational",
+  "friendship",
+  "life",
+  "other",
+];
 
 export async function searchPosts(req: Request, res: Response) {
   try {
     const { author, mood } = req.query;
 
-    const filter: Record<string, any> = {};
+    const filter: Record<string, unknown> = {};
 
     // Search by author name or username
     if (author) {
@@ -19,17 +31,19 @@ export async function searchPosts(req: Request, res: Response) {
         });
       }
 
+      const safeQuery = escapeRegex(searchText);
+
       const users = await UserModel.find({
         $or: [
           {
             name: {
-              $regex: searchText,
+              $regex: safeQuery,
               $options: "i",
             },
           },
           {
             username: {
-              $regex: searchText,
+              $regex: safeQuery,
               $options: "i",
             },
           },
@@ -43,20 +57,9 @@ export async function searchPosts(req: Request, res: Response) {
 
     // Search by mood
     if (mood) {
-      const validMoods = [
-        "sad",
-        "happy",
-        "love",
-        "lonely",
-        "motivational",
-        "friendship",
-        "life",
-        "other",
-      ];
-
       const searchMood = mood.toString().trim().toLowerCase();
 
-      if (!validMoods.includes(searchMood)) {
+      if (!VALID_MOODS.includes(searchMood)) {
         return res.status(400).json({
           success: false,
           message: "Invalid mood",

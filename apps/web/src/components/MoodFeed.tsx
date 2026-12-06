@@ -1,26 +1,34 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import ShayariCard from "@/components/ShayariCard";
+import {
+  apiFetch,
+  authorName,
+  authorUsername,
+  type Paginated,
+  type PostData,
+} from "@/lib/api";
 
-type Post = {
-  id: number;
-  content: string;
-  author: string;
-  type: "shayari" | "quote" | "poem";
-};
+const PAGE_SIZE = 20;
 
 type MoodFeedProps = {
   mood: string;
-  initialPosts: Post[];
+  apiMood: string;
+  apiType?: string;
+  initialPosts: PostData[];
 };
 
 export default function MoodFeed({
   mood,
+  apiMood,
+  apiType,
   initialPosts,
 }: MoodFeedProps) {
-  const [posts, setPosts] = useState<Post[]>(initialPosts);
+  const [posts, setPosts] = useState<PostData[]>(initialPosts);
   const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(initialPosts.length >= PAGE_SIZE);
   const [loading, setLoading] = useState(false);
 
   // Home feed delay
@@ -31,43 +39,38 @@ export default function MoodFeed({
 
   const loaderRef = useRef<HTMLDivElement | null>(null);
 
-  // 🔥 Detect Home refresh from Sidebar
-  
-useEffect(() => {
-  if (mood !== "home") {
-    setShowPosts(true);
-    return;
-  }
+  // Keep the local feed in sync with interactions made on a card.
+  const handleLikeChange = useCallback(
+    (postId: string, liked: boolean, likes: number) => {
+      setPosts((previous) =>
+        previous.map((post) =>
+          post._id === postId ? { ...post, likedByMe: liked, likes } : post
+        )
+      );
+    },
+    []
+  );
 
-  setShowPosts(false);
+  const handleCommentsChange = useCallback(
+    (postId: string, commentsCount: number) => {
+      setPosts((previous) =>
+        previous.map((post) =>
+          post._id === postId ? { ...post, commentsCount } : post
+        )
+      );
+    },
+    []
+  );
 
-  const timer = setTimeout(() => {
-    setShowPosts(true);
-  }, 1000);
-
-  return () => clearTimeout(timer);
-}, [mood]);
-  // 🔥 Listen for URL refresh changes
   useEffect(() => {
     if (mood !== "home") return;
 
-    const handleRouteChange = () => {
-      setPosts(initialPosts);
-      setPage(1);
-      setLoading(false);
-      setShowPosts(false);
+    const timer = setTimeout(() => {
+      setShowPosts(true);
+    }, 1000);
 
-      setTimeout(() => {
-        setShowPosts(true);
-      }, 1000);
-    };
-
-    window.addEventListener("popstate", handleRouteChange);
-
-    return () => {
-      window.removeEventListener("popstate", handleRouteChange);
-    };
-  }, [mood, initialPosts]);
+    return () => clearTimeout(timer);
+  }, [mood]);
 
   // Detect screen size and decide number of columns
   useEffect(() => {
@@ -96,27 +99,50 @@ useEffect(() => {
     };
   }, []);
 
-  // Load more posts
-  const loadMorePosts = () => {
-    if (loading) return;
+  // Load the next page of posts from the API
+  const loadMorePosts = async () => {
+    if (loading || !hasMore) return;
 
     setLoading(true);
 
-    setTimeout(() => {
-      const newPosts = initialPosts.map((post) => ({
-        ...post,
-        id: post.id + page * 100,
-      }));
+    try {
+      const nextPage = page + 1;
 
-      setPosts((prev) => [...prev, ...newPosts]);
+      const query = new URLSearchParams({
+        page: String(nextPage),
+        limit: String(PAGE_SIZE),
+      });
 
-      setPage((prev) => prev + 1);
+      if (apiMood) {
+        query.set("mood", apiMood);
+      }
 
+      if (apiType) {
+        query.set("type", apiType);
+      }
+
+      const data = await apiFetch<Paginated<PostData>>(
+        `/posts?${query.toString()}`
+      );
+
+      setPosts((prev) => [...prev, ...data.data]);
+      setPage(nextPage);
+      setHasMore(data.page < data.pages);
+    } catch (error) {
+      console.error("Failed to load more posts:", error);
+      setHasMore(false);
+    } finally {
       setLoading(false);
-    }, 800);
+    }
   };
 
   // Infinite scroll observer
+  const loadMoreRef = useRef(loadMorePosts);
+
+  useEffect(() => {
+    loadMoreRef.current = loadMorePosts;
+  }, [loadMorePosts]);
+
   useEffect(() => {
     const currentLoader = loaderRef.current;
 
@@ -125,7 +151,7 @@ useEffect(() => {
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting && !loading && showPosts) {
-          loadMorePosts();
+          loadMoreRef.current();
         }
       },
       {
@@ -143,7 +169,7 @@ useEffect(() => {
   // Create columns dynamically based on screen size
   const columns = Array.from(
     { length: columnCount },
-    () => [] as Post[]
+    () => [] as PostData[]
   );
 
   posts.forEach((post, index) => {
@@ -184,8 +210,29 @@ useEffect(() => {
         </div>
       )}
 
+      {/* Empty feed */}
+      {showPosts && posts.length === 0 && (
+        <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-[30px] border border-dashed border-[#8b674f]/30 bg-white/30 px-8 py-16 text-center">
+          <p className="font-serif text-2xl text-[#4b3a30]">
+            No words here yet.
+          </p>
+
+          <p className="text-sm leading-7 text-[#8c8178]">
+            This space is waiting for its first verse. Share something and it
+            will appear here for everyone.
+          </p>
+
+          <Link
+            href="/create"
+            className="mt-2 rounded-full bg-[#4b3b32] px-6 py-2.5 text-sm text-[#f5efe7] transition hover:bg-[#5c493e]"
+          >
+            Write the first piece
+          </Link>
+        </div>
+      )}
+
       {/* Responsive staggered feed */}
-      {showPosts && (
+      {showPosts && posts.length > 0 && (
         <section
           className="mx-auto grid w-fit gap-4"
           style={{
@@ -193,8 +240,7 @@ useEffect(() => {
           }}
         >
           {columns.map((column, columnIndex) => {
-            const isShifted =
-              shiftedColumns[columnCount]?.includes(columnIndex);
+            const isShifted = shiftedColumns[columnCount]?.includes(columnIndex);
 
             return (
               <div
@@ -203,11 +249,20 @@ useEffect(() => {
               >
                 {column.map((post) => (
                   <ShayariCard
-                    key={post.id}
+                    key={post._id}
+                    postId={post._id}
                     content={post.content}
-                    author={post.author}
+                    author={authorName(post.author)}
+                    authorUsername={authorUsername(post.author)}
                     type={post.type}
-                    mood={mood}
+                    mood={post.mood}
+                    design={post.design}
+                    pages={post.pages}
+                    initialLikes={post.likes}
+                    initialCommentsCount={post.commentsCount}
+                    initialLiked={post.likedByMe}
+                    onLikeChange={handleLikeChange}
+                    onCommentsChange={handleCommentsChange}
                   />
                 ))}
               </div>
@@ -239,6 +294,10 @@ useEffect(() => {
               More words are finding their way...
             </p>
           </div>
+        )}
+
+        {!loading && !hasMore && posts.length > 0 && (
+          <p className="text-xs text-[#8b674f]/60">You have reached the end.</p>
         )}
       </div>
     </>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
+import { apiFetch, type PublicUser } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -36,23 +37,13 @@ export default function LoginPage() {
     try {
       setLoading(true);
 
-      const response = await fetch(
-        "http://localhost:5000/api/v1/auth/login",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(form),
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        setError(data.message || "Invalid email or password.");
-        return;
-      }
+      const data = await apiFetch<{
+        token: string;
+        user: PublicUser;
+      }>("/auth/login", {
+        method: "POST",
+        body: JSON.stringify(form),
+      });
 
       localStorage.setItem("token", data.token);
       localStorage.setItem("user", JSON.stringify(data.user));
@@ -62,7 +53,9 @@ export default function LoginPage() {
       console.error("Login error:", error);
 
       setError(
-        "Unable to connect to IRSHAAD server. Please make sure the API is running."
+        error instanceof Error
+          ? error.message
+          : "Unable to connect to IRSHAAD server. Please make sure the API is running."
       );
     } finally {
       setLoading(false);
@@ -232,17 +225,10 @@ export default function LoginPage() {
               {/* PASSWORD */}
 
               <div>
-                <div className="mb-1.5 flex items-center justify-between">
+                <div className="mb-1.5">
                   <label className="text-[10px] uppercase tracking-[0.25em] text-[#81766d]">
                     Password
                   </label>
-
-                  <button
-                    type="button"
-                    className="text-[10px] text-[#91867d] transition hover:text-[#4b3b32]"
-                  >
-                    Forgot?
-                  </button>
                 </div>
 
                 <input

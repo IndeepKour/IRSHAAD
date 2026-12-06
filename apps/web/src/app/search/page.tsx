@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Search, X, ArrowUpRight } from "lucide-react";
 import Sidebar from "@/components/Sidebar";
+import TypeSection from "@/components/TypeSection";
+import { apiFetch } from "@/lib/api";
 
 interface Artist {
     userId: string;
+    name?: string;
     username?: string;
     avatar?: string | null;
     totalLikes: number;
@@ -20,47 +24,65 @@ interface UserSuggestion {
 const moods = [
     {
         name: "Sad",
+        slug: "dard",
         emoji: "🥀",
         className: "bg-[#d8c9c4]",
     },
     {
         name: "Happy",
+        slug: "khushi",
         emoji: "☀️",
         className: "bg-[#e8d7a8]",
     },
     {
         name: "Love",
+        slug: "ishq",
         emoji: "♡",
         className: "bg-[#dfb8b4]",
     },
     {
         name: "Lonely",
+        slug: "khamoshi",
         emoji: "☾",
         className: "bg-[#bfc6d1]",
     },
     {
         name: "Motivational",
+        slug: "umeed",
         emoji: "✦",
         className: "bg-[#c8d0b8]",
     },
     {
         name: "Friendship",
+        slug: "dosti",
         emoji: "∞",
         className: "bg-[#d6c3a8]",
     },
     {
         name: "Life",
+        slug: "sukoon",
         emoji: "⌁",
         className: "bg-[#c7b9ac]",
     },
     {
         name: "Other",
+        slug: "yaadein",
         emoji: "✧",
         className: "bg-[#d0c7bd]",
     },
 ];
 
+const artistCardColors = [
+    "bg-[#E8DBC4]",
+    "bg-[#D6C3A8]",
+    "bg-[#C8D0B8]",
+    "bg-[#BFC6D1]",
+    "bg-[#C7B9AC]",
+];
+
 export default function SearchPage() {
+    const router = useRouter();
+
     const [search, setSearch] = useState("");
     const [artists, setArtists] = useState<Artist[]>([]);
     const [suggestions, setSuggestions] = useState<UserSuggestion[]>([]);
@@ -74,11 +96,10 @@ export default function SearchPage() {
     useEffect(() => {
         const fetchTopArtists = async () => {
             try {
-                const response = await fetch(
-                    "http://localhost:5000/api/v1/users/top-artists"
-                );
-
-                const data = await response.json();
+                const data = await apiFetch<{
+                    success: boolean;
+                    artists: Artist[];
+                }>("/users/top-artists");
 
                 if (data.success) {
                     setArtists(data.artists);
@@ -110,13 +131,12 @@ export default function SearchPage() {
             try {
                 setLoadingSuggestions(true);
 
-                const response = await fetch(
-                    `http://localhost:5000/api/v1/users/search?q=${encodeURIComponent(
-                        query
-                    )}`
+                const data = await apiFetch<{
+                    success: boolean;
+                    users: UserSuggestion[];
+                }>(
+                    `/users/search?q=${encodeURIComponent(query)}`
                 );
-
-                const data = await response.json();
 
                 if (data.success) {
                     setSuggestions(data.users);
@@ -234,7 +254,13 @@ export default function SearchPage() {
                                         {suggestions.map((user) => (
                                             <button
                                                 key={user._id}
-                                                onClick={() => setSearch(user.username)}
+                                                onClick={() =>
+                                                    router.push(
+                                                        `/u/${encodeURIComponent(
+                                                            user.username
+                                                        )}`
+                                                    )
+                                                }
                                                 className="flex w-full items-center gap-4 px-5 py-3 text-left transition hover:bg-[#e9e0d7]"
                                             >
 
@@ -281,7 +307,7 @@ export default function SearchPage() {
                     {/* TOP ARTISTS */}
                     <section className="mb-20">
 
-                        <div className="mb-7 flex items-end justify-between">
+                        <div className="mb-8 flex items-end justify-between">
 
                             <div>
                                 <p className="mb-2 text-[11px] uppercase tracking-[0.25em] text-[#91867d]">
@@ -289,27 +315,32 @@ export default function SearchPage() {
                                 </p>
 
                                 <h2 className="font-serif text-3xl md:text-4xl">
-                                Feel together with  Our Top Artists
+                                Irshaad&apos;s most
+                                    <span className="italic text-[#81736a]">
+                                        {" "}loved voices
+                                    </span>
                                 </h2>
                             </div>
 
                             <span className="hidden text-xs text-[#968b82] md:block">
-                                Most loved voices
+                                Most liked of all time
                             </span>
 
                         </div>
 
                         {loadingArtists ? (
-                            <div className="flex gap-8 overflow-hidden">
+                            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
 
                                 {[1, 2, 3, 4, 5].map((item) => (
                                     <div
                                         key={item}
-                                        className="flex min-w-[90px] flex-col items-center"
+                                        className="flex flex-col items-center rounded-[24px] bg-[#f0eae2] px-4 py-6"
                                     >
-                                        <div className="h-[82px] w-[82px] animate-pulse rounded-full bg-[#ded5cc]" />
+                                        <div className="h-[96px] w-[96px] animate-pulse rounded-full bg-[#ded5cc]" />
 
-                                        <div className="mt-3 h-3 w-16 animate-pulse rounded-full bg-[#ded5cc]" />
+                                        <div className="mt-4 h-3 w-20 animate-pulse rounded-full bg-[#ded5cc]" />
+
+                                        <div className="mt-2 h-2 w-12 animate-pulse rounded-full bg-[#ded5cc]" />
                                     </div>
                                 ))}
 
@@ -318,38 +349,49 @@ export default function SearchPage() {
 
                             <div className="rounded-3xl border border-dashed border-[#d3c8be] px-6 py-10 text-center text-sm text-[#8c8178]">
                                 No artists yet. Once people start getting likes,
-                                they’ll appear here.
+                                they&apos;ll appear here.
                             </div>
 
                         ) : (
 
-                            <div className="flex gap-8 overflow-x-auto pb-4 scrollbar-hide">
+                            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
 
                                 {artists.map((artist, index) => {
 
-                                    const username =
-                                        artist.username ||
-                                        `artist${index + 1}`;
+                                    const username = artist.username || "";
+                                    const displayName =
+                                        username || artist.name || "Unknown";
 
                                     return (
                                         <button
                                             key={artist.userId}
-                                            className="group flex min-w-[92px] flex-col items-center text-center"
+                                            type="button"
+                                            onClick={() => {
+                                                if (username) {
+                                                    router.push(
+                                                        `/u/${encodeURIComponent(
+                                                            username
+                                                        )}`
+                                                    );
+                                                }
+                                            }}
+                                            disabled={!username}
+                                            className={`group flex flex-col items-center rounded-[24px] border border-[#d8cec4] px-4 py-7 text-center transition-all duration-300 hover:-translate-y-1 hover:border-[#a99b90] hover:shadow-[0_15px_35px_rgba(60,45,35,0.12)] disabled:cursor-default disabled:hover:translate-y-0 disabled:hover:shadow-none ${artistCardColors[index % artistCardColors.length]}`}
                                         >
 
                                             {/* ARTIST CIRCLE */}
                                             <div className="relative">
 
-                                                <div className="flex h-[82px] w-[82px] items-center justify-center overflow-hidden rounded-full border border-[#cfc4ba] bg-[#ddd2c7] font-serif text-2xl text-[#5d5148] transition duration-300 group-hover:-translate-y-1 group-hover:shadow-lg">
+                                                <div className="flex h-[96px] w-[96px] items-center justify-center overflow-hidden rounded-full border-2 border-[#d8cec4] bg-[#ddd2c7] font-serif text-3xl text-[#5d5148] transition duration-300 group-hover:-translate-y-0.5 group-hover:border-[#a99b90] group-hover:shadow-lg">
 
                                                     {artist.avatar ? (
                                                         <img
                                                             src={artist.avatar}
-                                                            alt={username}
+                                                            alt={displayName}
                                                             className="h-full w-full object-cover"
                                                         />
                                                     ) : (
-                                                        username
+                                                        displayName
                                                             .charAt(0)
                                                             .toUpperCase()
                                                     )}
@@ -357,19 +399,19 @@ export default function SearchPage() {
                                                 </div>
 
                                                 {/* RANK */}
-                                                <span className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#4d443e] text-[10px] text-white">
+                                                <span className="absolute -right-1 -top-1 flex h-7 w-7 items-center justify-center rounded-full bg-[#4d443e] text-[11px] font-medium text-white">
                                                     {index + 1}
                                                 </span>
 
                                             </div>
 
                                             {/* USERNAME */}
-                                            <p className="mt-3 max-w-[100px] truncate text-sm font-medium text-[#403832]">
-                                                @{username}
+                                            <p className="mt-4 max-w-full truncate text-sm font-medium text-[#403832]">
+                                                @{displayName}
                                             </p>
 
                                             {/* TOTAL LIKES */}
-                                            <p className="mt-1 text-[10px] text-[#8a7d74]">
+                                            <p className="mt-1 text-[11px] text-[#8a7d74]">
                                                 {artist.totalLikes}{" "}
                                                 {artist.totalLikes === 1
                                                     ? "like"
@@ -405,6 +447,8 @@ export default function SearchPage() {
                             {moods.map((mood) => (
                                 <button
                                     key={mood.name}
+                                    type="button"
+                                    onClick={() => router.push(`/mood/${mood.slug}`)}
                                     className={`group relative flex min-h-[145px] flex-col justify-between overflow-hidden rounded-[30px] p-6 text-left transition duration-300 hover:-translate-y-1 hover:shadow-[0_15px_35px_rgba(60,45,35,0.12)] ${mood.className}`}
                                 >
 
@@ -431,6 +475,28 @@ export default function SearchPage() {
                         </div>
 
                     </section>
+
+                    {/* WRITING BY TYPE */}
+                    <TypeSection
+                      type="shayari"
+                      label="Shayari"
+                      eyebrow="Two-liners"
+                      accentClass="bg-[#ece2d4]"
+                    />
+
+                    <TypeSection
+                      type="poem"
+                      label="Poems"
+                      eyebrow="Longer pieces"
+                      accentClass="bg-[#e4e2d8]"
+                    />
+
+                    <TypeSection
+                      type="quote"
+                      label="Quotes"
+                      eyebrow="Short & sharp"
+                      accentClass="bg-[#deddd9]"
+                    />
 
                 </div>
             </section>

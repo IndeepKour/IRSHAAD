@@ -1,57 +1,59 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
-import { Edit3, Heart, Sparkles, LogOut } from "lucide-react";
+import EditProfileModal from "@/components/EditProfileModal";
+import {
+  Edit3,
+  Heart,
+  Sparkles,
+  LogOut,
+  Trash2,
+} from "lucide-react";
+import {
+  apiFetch,
+  clearSession,
+  getToken,
+  getStoredUser,
+  mediaUrl,
+  type PostData,
+  type PublicUser,
+} from "@/lib/api";
 
-interface User {
+interface ProfileData {
   _id?: string;
-  id?: string;
   name: string;
   username: string;
   email?: string;
   bio?: string;
   avatar?: string | null;
+  moodPreference?: string;
 }
 
-const posts = [
-  {
-    id: 1,
-    mood: "Love",
-    content: `कुछ रिश्ते नाम के मोहताज नहीं होते,
-बस दिल से दिल तक का सफ़र होते हैं।`,
-    likes: 124,
-    color: "bg-[#e8d8d0]",
-  },
-  {
-    id: 2,
-    mood: "Sad",
-    content: `कभी-कभी ख़ामोशी भी
-बहुत कुछ कह जाती है,
-बस सुनने वाला चाहिए।`,
-    likes: 89,
-    color: "bg-[#d8d2cf]",
-  },
-  {
-    id: 3,
-    mood: "Life",
-    content: `ज़िंदगी को समझना नहीं,
-महसूस करना सीखो।`,
-    likes: 56,
-    color: "bg-[#e5dcc9]",
-  },
-];
+interface UserPostsResponse {
+  success: boolean;
+  count: number;
+  data: PostData[];
+}
 
 export default function ProfilePage() {
   const router = useRouter();
 
-  const [user, setUser] = useState<User | null>(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
+  const [user, setUser] = useState<ProfileData | null>(() => {
+  const stored = getStoredUser();
+  if (!stored || !stored.username) return null;
+  return { ...stored };
+});
+  const [posts, setPosts] = useState<PostData[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [deletingId, setDeletingId] = useState("");
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    const storedUser = localStorage.getItem("user");
+    const token = getToken();
+    const storedUser = getStoredUser();
 
     // --------------------------------
     // USER NOT LOGGED IN
@@ -61,42 +63,98 @@ export default function ProfilePage() {
       return;
     }
 
-    // --------------------------------
-    // READ STORED USER
-    // --------------------------------
-    try {
-      const parsedUser = JSON.parse(storedUser);
-
-      if (!parsedUser || !parsedUser.username) {
-        throw new Error("Invalid user data");
-      }
-
-      setUser(parsedUser);
-      setCheckingAuth(false);
-    } catch (error) {
-      console.error("Failed to read user data:", error);
-
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
-
+    if (!storedUser.username) {
+      clearSession();
       router.replace("/login");
+      return;
     }
+
+    // --------------------------------
+    // FETCH FRESH PROFILE FROM API
+    // --------------------------------
+    const loadProfile = async () => {
+      try {
+        setLoading(true);
+
+        const [meResponse, postsResponse] = await Promise.all([
+          apiFetch<{ success: boolean; data: ProfileData }>(
+            "/users/me",
+            {},
+            true
+          ),
+          apiFetch<UserPostsResponse>(
+            `/users/${encodeURIComponent(storedUser.username)}/posts`
+          ),
+        ]);
+
+        setUser(meResponse.data);
+        setPosts(postsResponse.data);
+        localStorage.setItem("user", JSON.stringify(meResponse.data));
+
+        setError("");
+      } catch (err) {
+        console.error("Failed to load profile:", err);
+
+        if (err instanceof Error && (err as { status?: number }).status === 401) {
+          clearSession();
+          router.replace("/login");
+          return;
+        }
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load your profile. Please make sure the API is running."
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadProfile();
   }, [router]);
 
   // --------------------------------
   // LOGOUT
   // --------------------------------
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-
+  const handleLogout = useCallback(() => {
+    clearSession();
     router.replace("/login");
-  };
+  }, [router]);
+
+  const handleProfileSaved = useCallback((updated: PublicUser) => {
+    setUser((previous) => ({ ...previous, ...updated }));
+    localStorage.setItem("user", JSON.stringify(updated));
+    setEditing(false);
+  }, []);
+
+  const handleDeletePost = useCallback(async (postId: string) => {
+    if (!getToken()) return;
+
+    if (!window.confirm("Delete this piece? This cannot be undone.")) return;
+
+    try {
+      setDeletingId(postId);
+      setError("");
+
+      await apiFetch(`/posts/${postId}`, { method: "DELETE" }, true);
+
+      setPosts((previous) =>
+        previous.filter((post) => post._id !== postId)
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not delete this piece"
+      );
+    } finally {
+      setDeletingId("");
+    }
+  }, []);
 
   // --------------------------------
   // AUTH CHECKING
   // --------------------------------
-  if (checkingAuth || !user) {
+  if (loading || !user) {
     return (
       <main className="min-h-screen bg-[#fdfdfd]">
         <Sidebar />
@@ -112,6 +170,11 @@ export default function ProfilePage() {
 
   const displayName = user.name || user.username;
   const initial = displayName.charAt(0).toUpperCase();
+
+  const totalLikes = posts.reduce(
+    (sum, post) => sum + (post.likes || 0),
+    0
+  );
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#fdfdfd] text-[#292521]">
@@ -157,12 +220,19 @@ export default function ProfilePage() {
                 <p className="mt-8 max-w-md text-base leading-8 text-[#70665f]">
                   {user.bio?.trim()
                     ? user.bio
-                    : "Writing the things that never found a voice, collecting moments that refused to disappear."}
+                    : "No bio yet. Tap edit to add a few words about yourself."}
                 </p>
+
+                {error && (
+                  <p className="mt-6 rounded-2xl bg-[#f4e3de] px-4 py-2.5 text-sm leading-5 text-[#7b4037]">
+                    {error}
+                  </p>
+                )}
 
                 {/* EDIT BUTTON */}
                 <button
                   type="button"
+                  onClick={() => setEditing(true)}
                   className="mt-8 flex items-center gap-2 border-b border-[#6d5f54] pb-2 text-sm text-[#4b3b32] transition hover:gap-3"
                 >
                   <Edit3 size={15} />
@@ -197,7 +267,7 @@ export default function ProfilePage() {
 
                   {user.avatar ? (
                     <img
-                      src={user.avatar}
+                      src={mediaUrl(user.avatar)}
                       alt={displayName}
                       className="h-full w-full object-cover"
                     />
@@ -208,8 +278,10 @@ export default function ProfilePage() {
                 </div>
 
                 {/* FLOATING TAG */}
-                <div className="absolute bottom-0 right-0 z-20 rounded-full bg-[#4b3b32] px-5 py-2.5 text-xs text-[#f5efe7] shadow-lg">
-                  still writing...
+                <div className="absolute bottom-0 right-0 z-20 rounded-full bg-[#4b3b32] px-5 py-2.5 text-xs capitalize text-[#f5efe7] shadow-lg">
+                  {user.moodPreference && user.moodPreference !== "neutral"
+                    ? `feeling ${user.moodPreference}`
+                    : "mood not set"}
                 </div>
 
               </div>
@@ -224,7 +296,7 @@ export default function ProfilePage() {
               {/* WORDS SHARED */}
               <div>
                 <p className="font-serif text-4xl">
-                  0
+                  {posts.length}
                 </p>
 
                 <p className="mt-1 text-[10px] uppercase tracking-[0.25em] text-[#91867d]">
@@ -235,7 +307,7 @@ export default function ProfilePage() {
               {/* HEARTS RECEIVED */}
               <div>
                 <p className="flex items-center gap-2 font-serif text-4xl">
-                  0
+                  {totalLikes}
                   <Heart
                     size={20}
                     strokeWidth={1.4}
@@ -275,45 +347,67 @@ export default function ProfilePage() {
           {/* =========================================
               POSTS
           ========================================= */}
-          <section className="columns-1 gap-5 sm:columns-2 lg:columns-3">
+          {posts.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-[#d3c8be] px-6 py-14 text-center text-sm text-[#8c8178]">
+              No words yet. When you create a piece, it will appear here.
+            </div>
+          ) : (
+            <section className="columns-1 gap-5 sm:columns-2 lg:columns-3">
 
-            {posts.map((post, index) => (
-              <article
-                key={post.id}
-                className={`${post.color} group mb-5 break-inside-avoid rounded-[32px] p-7 transition duration-500 hover:-translate-y-2 hover:shadow-[0_20px_45px_rgba(60,45,35,0.12)] ${
-                  index % 2 === 0
-                    ? "min-h-[260px]"
-                    : "min-h-[210px]"
-                }`}
-              >
+              {posts.map((post, index) => (
+                <article
+                  key={post._id}
+                  className={`group mb-5 break-inside-avoid rounded-[32px] bg-[#e5dcc9] p-7 transition duration-500 hover:-translate-y-2 hover:shadow-[0_20px_45px_rgba(60,45,35,0.12)] ${
+                    index % 2 === 0
+                      ? "min-h-[260px]"
+                      : "min-h-[210px]"
+                  }`}
+                >
+                  {/* CARD TOP */}
+                  <div className="flex items-center justify-between">
 
-                {/* CARD TOP */}
-                <div className="flex items-center justify-between">
+                    {/* MOOD */}
+                    <span className="rounded-full bg-white/30 px-3 py-1 text-[9px] uppercase tracking-[0.2em] text-[#6f6259]">
+                      {post.mood}
+                    </span>
 
-                  {/* MOOD */}
-                  <span className="rounded-full bg-white/30 px-3 py-1 text-[9px] uppercase tracking-[0.2em] text-[#6f6259]">
-                    {post.mood}
-                  </span>
+                    {/* LIKES + DELETE */}
+                    <span className="flex items-center gap-2 text-xs text-[#766a61]">
+                      {post.likes} ♡
 
-                  {/* LIKES */}
-                  <span className="text-xs text-[#766a61]">
-                    {post.likes} ♡
-                  </span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePost(post._id)}
+                        disabled={deletingId === post._id}
+                        aria-label="Delete this piece"
+                        className="rounded-full p-1 text-[#91867d] opacity-70 transition hover:bg-white/40 hover:text-[#a04b3d] disabled:opacity-40"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </span>
 
-                </div>
+                  </div>
 
-                {/* SHAYARI */}
-                <p className="mt-10 whitespace-pre-line font-serif text-2xl leading-[1.55] text-[#403832]">
-                  {post.content}
-                </p>
+                  {/* SHAYARI */}
+                  <p className="mt-10 whitespace-pre-line font-serif text-2xl leading-[1.55] text-[#403832]">
+                    {post.content}
+                  </p>
 
-              </article>
-            ))}
+                </article>
+              ))}
 
-          </section>
+            </section>
+          )}
 
         </div>
       </section>
+
+      <EditProfileModal
+        open={editing}
+        user={user}
+        onClose={() => setEditing(false)}
+        onSaved={handleProfileSaved}
+      />
     </main>
   );
 }

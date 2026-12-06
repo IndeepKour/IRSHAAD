@@ -2,6 +2,9 @@ import { Request, Response } from "express";
 import Comment from "./comment.model.js";
 import Post from "../post/post.model.js";
 
+const DEFAULT_PAGE_SIZE = 30;
+const MAX_PAGE_SIZE = 100;
+
 export async function createComment(
   req: Request<{ postId: string }>,
   res: Response
@@ -27,13 +30,20 @@ export async function createComment(
       post: postId,
     });
 
-    // Increase comment count
-    post.commentsCount += 1;
-    await post.save();
+    // Atomically increase comment count
+    const updatedPost = await Post.findByIdAndUpdate(
+      postId,
+      { $inc: { commentsCount: 1 } },
+      { new: true }
+    );
+
+    // Return the comment with its author so the UI can render it immediately
+    await comment.populate("author", "name username avatar");
 
     return res.status(201).json({
       success: true,
       message: "Comment added successfully",
+      commentsCount: updatedPost?.commentsCount ?? 0,
       data: comment,
     });
   } catch (error) {
@@ -53,12 +63,28 @@ export async function getComments(
   try {
     const { postId } = req.params;
 
-    const comments = await Comment.find({ post: postId })
-      .populate("author", "name username avatar")
-      .sort({ createdAt: -1 });
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(
+      MAX_PAGE_SIZE,
+      Math.max(1, Number(req.query.limit) || DEFAULT_PAGE_SIZE)
+    );
+    const skip = (page - 1) * limit;
+
+    const [comments, total] = await Promise.all([
+      Comment.find({ post: postId })
+        .populate("author", "name username avatar")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+      Comment.countDocuments({ post: postId }),
+    ]);
 
     return res.status(200).json({
       success: true,
+      count: comments.length,
+      total,
+      page,
+      pages: Math.ceil(total / limit),
       data: comments,
     });
   } catch (error) {
@@ -70,6 +96,7 @@ export async function getComments(
     });
   }
 }
+
 export async function deleteComment(
   req: Request<{ id: string }>,
   res: Response
@@ -98,17 +125,17 @@ export async function deleteComment(
     // Delete comment
     await Comment.findByIdAndDelete(id);
 
-    // Decrease comment count
-    const post = await Post.findById(comment.post);
-
-    if (post && post.commentsCount > 0) {
-      post.commentsCount -= 1;
-      await post.save();
-    }
+    // Decrease comment count without allowing it to go negative
+    const updatedPost = await Post.findByIdAndUpdate(
+      comment.post,
+      { $inc: { commentsCount: -1 } },
+      { new: true }
+    );
 
     return res.status(200).json({
       success: true,
       message: "Comment deleted successfully",
+      commentsCount: Math.max(0, updatedPost?.commentsCount ?? 0),
     });
   } catch (error) {
     console.error("Delete Comment Error:", error);

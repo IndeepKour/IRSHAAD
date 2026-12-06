@@ -5,6 +5,8 @@ import postRoutes from "../modules/post/post.routes.js";
 import likeRoutes from "../modules/like/like.routes.js";
 import commentRoutes from "../modules/comment/comment.routes.js";
 import searchRoutes from "../modules/search/search.routes.js";
+import groupRoutes from "../modules/group/group.routes.js";
+import mediaRoutes from "../modules/media/media.routes.js";
 const router = Router();
 
 router.use("/auth", authRoutes);
@@ -13,4 +15,6 @@ router.use("/likes", likeRoutes);
 router.use("/comments", commentRoutes);
 router.use("/search", searchRoutes);
 router.use("/users", userRoutes);
+router.use("/groups", groupRoutes);
+router.use("/media", mediaRoutes);
 export default router;

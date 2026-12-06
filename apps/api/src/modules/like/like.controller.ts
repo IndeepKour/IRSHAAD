@@ -1,8 +1,11 @@
 import { Request, Response } from "express";
-import Like from "./like.model.js"
+import Like from "./like.model.js";
 import Post from "../post/post.model.js";
 
-export async function likePost(  req: Request<{ id: string }>, res: Response) {
+export async function likePost(
+  req: Request<{ id: string }>,
+  res: Response
+) {
   try {
     const { id } = req.params;
 
@@ -29,20 +32,22 @@ export async function likePost(  req: Request<{ id: string }>, res: Response) {
       });
     }
 
-    // Create like
     await Like.create({
       user: req.userId,
       post: id,
     });
 
-    // Increase like count
-    post.likes += 1;
-    await post.save();
+    // Atomically increment the like counter
+    const updatedPost = await Post.findByIdAndUpdate(
+      id,
+      { $inc: { likes: 1 } },
+      { new: true }
+    );
 
     return res.status(200).json({
       success: true,
       message: "Post liked successfully",
-      likes: post.likes,
+      likes: updatedPost?.likes ?? post.likes + 1,
     });
   } catch (error) {
     console.error("Like Post Error:", error);
@@ -53,6 +58,7 @@ export async function likePost(  req: Request<{ id: string }>, res: Response) {
     });
   }
 }
+
 export async function unlikePost(
   req: Request<{ id: string }>,
   res: Response
@@ -83,13 +89,24 @@ export async function unlikePost(
 
     await Like.findByIdAndDelete(existingLike._id);
 
-    post.likes -= 1;
-    await post.save();
+    // Atomically decrement (never below zero)
+    const updatedPost = await Post.findByIdAndUpdate(
+      id,
+      { $inc: { likes: -1 } },
+      { new: true }
+    );
+
+    const finalLikes = Math.max(0, updatedPost?.likes ?? post.likes - 1);
+
+    if (updatedPost && updatedPost.likes !== finalLikes) {
+      updatedPost.likes = finalLikes;
+      await updatedPost.save();
+    }
 
     return res.status(200).json({
       success: true,
       message: "Post unliked successfully",
-      likes: post.likes,
+      likes: finalLikes,
     });
   } catch (error) {
     console.error("Unlike Post Error:", error);
