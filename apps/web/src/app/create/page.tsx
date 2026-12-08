@@ -208,6 +208,21 @@ export default function CreatePage() {
     );
   };
 
+  /**
+   * Backspace/Delete on a card with no words should do nothing. Without this
+   * guard the browser deletes the last text node inside the contentEditable,
+   * which React cannot reconcile, and the editor crashes.
+   */
+  const handleTextKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Backspace" && event.key !== "Delete") return;
+
+    const text = event.currentTarget.textContent ?? "";
+
+    if (text.trim().length === 0) {
+      event.preventDefault();
+    }
+  };
+
   const selectTool = (tool: Tool) => {
     setActiveTool(tool);
     setBackgroundMode("main");
@@ -376,8 +391,25 @@ export default function CreatePage() {
   };
 
   useEffect(() => {
-    if (desktopTextRef.current) desktopTextRef.current.innerText = page.content;
-    if (mobileTextRef.current) mobileTextRef.current.innerText = page.content;
+    // The cards are uncontrolled on purpose: their text is written through the
+    // DOM below, never as React children. Writing React children into a
+    // contentEditable breaks when the browser deletes the text node (for
+    // example, clearing the card and pressing Backspace again), which used to
+    // crash the editor.
+    const syncText = (element: HTMLDivElement | null) => {
+      if (!element) return;
+
+      // Never rewrite the card the person is typing in; the DOM is already
+      // the source of truth there.
+      if (element === document.activeElement) return;
+
+      if (element.innerText !== page.content) {
+        element.innerText = page.content;
+      }
+    };
+
+    syncText(desktopTextRef.current);
+    syncText(mobileTextRef.current);
 
     if (caretToEndRef.current) {
       caretToEndRef.current = false;
@@ -392,7 +424,7 @@ export default function CreatePage() {
         placeCaretAtEnd(element);
       }
     }
-  }, [currentPage]);
+  }, [currentPage, page.id, page.content]);
 
   const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -483,6 +515,7 @@ export default function CreatePage() {
                   contentEditable={activeTool === "type"}
                   suppressContentEditableWarning
                   onInput={() => handleTextInput(desktopTextRef)}
+                  onKeyDown={handleTextKeyDown}
                   className="relative w-[260px] md:w-[290px] lg:w-[320px] rounded-[3px] shadow-[0_15px_45px_rgba(75,56,40,0.12)] outline-none transition-all duration-300 flex overflow-hidden px-8 py-10 whitespace-pre-wrap leading-[1.8] text-[15px] md:text-[16px]"
                   style={{
                     height: selectedSize.height,
@@ -493,15 +526,15 @@ export default function CreatePage() {
                     alignItems: VERTICAL_ALIGN_STYLE[page.verticalAlign],
                     textAlign: page.alignment,
                     ...cardBackground,
+                    overflowWrap: "anywhere",
                   }}
-                >
-                  {page.content}
-                  {page.sticker && (
-                    <span className="absolute bottom-5 right-5 text-2xl text-[#4B3828]">
-                      {page.sticker}
-                    </span>
-                  )}
-                </div>
+                />
+
+                {page.sticker && (
+                  <span className="pointer-events-none absolute bottom-5 right-5 text-2xl text-[#4B3828]">
+                    {page.sticker}
+                  </span>
+                )}
               </div>
 
               {/* PAGE CAROUSEL */}
@@ -677,6 +710,7 @@ export default function CreatePage() {
                   contentEditable={activeTool === "type"}
                   suppressContentEditableWarning
                   onInput={() => handleTextInput(mobileTextRef)}
+                  onKeyDown={handleTextKeyDown}
                   className="relative w-[210px] xs:w-[220px] sm:w-[240px] rounded-[2px] shadow-[0_12px_35px_rgba(75,56,40,0.13)] outline-none flex overflow-hidden px-6 py-8 whitespace-pre-wrap leading-[1.7] text-[13px] sm:text-[14px]"
                   style={{
                     height:
@@ -694,13 +728,15 @@ export default function CreatePage() {
                     alignItems: VERTICAL_ALIGN_STYLE[page.verticalAlign],
                     textAlign: page.alignment,
                     ...cardBackground,
+                    overflowWrap: "anywhere",
                   }}
-                >
-                  {page.content}
-                  {page.sticker && (
-                    <span className="absolute bottom-4 right-4 text-xl">{page.sticker}</span>
-                  )}
-                </div>
+                />
+
+                {page.sticker && (
+                  <span className="pointer-events-none absolute bottom-4 right-4 text-xl">
+                    {page.sticker}
+                  </span>
+                )}
               </div>
 
               <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2">

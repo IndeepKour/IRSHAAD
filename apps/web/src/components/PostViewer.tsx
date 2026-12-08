@@ -363,7 +363,7 @@ export default function PostViewer({
               }}
             >
               <p
-                className="w-full whitespace-pre-line leading-[1.9] tracking-[0.01em]"
+                                className="w-full whitespace-pre-line [overflow-wrap:anywhere] leading-[1.9] tracking-[0.01em]"
                 style={contentStyle}
               >
                 {page.content}

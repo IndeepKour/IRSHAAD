@@ -40,7 +40,7 @@ function getProbe(): HTMLDivElement | null {
     probe.style.margin = "0";
     probe.style.overflow = "hidden";
     probe.style.whiteSpace = "pre-wrap";
-    probe.style.overflowWrap = "break-word";
+    probe.style.overflowWrap = "anywhere";
     probe.style.wordBreak = "break-word";
     document.body.appendChild(probe);
   }

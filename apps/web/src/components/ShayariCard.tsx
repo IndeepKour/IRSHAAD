@@ -296,7 +296,7 @@ export default function ShayariCard({
 
           <div className="relative w-full transition-all duration-500 group-hover:scale-[0.985] group-hover:blur-[1.4px] group-hover:opacity-55">
             <p
-              className="whitespace-pre-line text-center font-serif text-[17px] leading-[1.9] tracking-[0.01em]"
+              className="whitespace-pre-line [overflow-wrap:anywhere] text-center font-serif text-[17px] leading-[1.9] tracking-[0.01em]"
               style={contentStyle}
             >
               {firstPage.content}
